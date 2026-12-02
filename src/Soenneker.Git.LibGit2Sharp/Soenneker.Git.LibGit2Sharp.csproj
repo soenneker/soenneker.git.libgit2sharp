@@ -48,11 +48,11 @@
     <ItemGroup>
         <PackageReference Include="LibGit2Sharp" Version="0.32.0" />
         <PackageReference Include="Kevlar" Version="1.5.2" />
-        <PackageReference Include="Soenneker.Extensions.Configuration" Version="11.0.920" />
-        <PackageReference Include="Soenneker.Utils.Directory" Version="11.0.996" />
-        <PackageReference Include="Soenneker.Utils.Process" Version="11.0.1635" />
+        <PackageReference Include="Soenneker.Extensions.Configuration" Version="11.0.921" />
+        <PackageReference Include="Soenneker.Utils.Directory" Version="11.0.997" />
+        <PackageReference Include="Soenneker.Utils.Process" Version="11.0.1636" />
     </ItemGroup>
     <ItemGroup>
-        <PackageReference Include="Soenneker.Extensions.ValueTask" Version="11.0.138" />
+        <PackageReference Include="Soenneker.Extensions.ValueTask" Version="11.0.139" />
     </ItemGroup>
 </Project>
