@@ -50,7 +50,7 @@
         <PackageReference Include="Kevlar" Version="1.5.2" />
         <PackageReference Include="Soenneker.Extensions.Configuration" Version="11.0.921" />
         <PackageReference Include="Soenneker.Utils.Directory" Version="11.0.1000" />
-        <PackageReference Include="Soenneker.Utils.Process" Version="11.0.1640" />
+        <PackageReference Include="Soenneker.Utils.Process" Version="11.0.1641" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Soenneker.Extensions.ValueTask" Version="11.0.139" />
