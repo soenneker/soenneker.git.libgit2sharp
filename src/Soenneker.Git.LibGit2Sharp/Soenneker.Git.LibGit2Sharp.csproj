@@ -47,7 +47,7 @@
 
     <ItemGroup>
         <PackageReference Include="LibGit2Sharp" Version="0.32.0" />
-        <PackageReference Include="Kevlar" Version="1.5.2" />
+        <PackageReference Include="Soenneker.Utils.Retry" Version="11.0.1" />
         <PackageReference Include="Soenneker.Extensions.Configuration" Version="11.0.923" />
         <PackageReference Include="Soenneker.Utils.Directory" Version="11.0.1007" />
         <PackageReference Include="Soenneker.Utils.Process" Version="11.0.1651" />

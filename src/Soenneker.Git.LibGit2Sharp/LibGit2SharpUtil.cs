@@ -7,7 +7,7 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using LibGit2Sharp;
-using Kevlar;
+using Soenneker.Utils.Retry;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using LogLevel = Microsoft.Extensions.Logging.LogLevel;
@@ -29,7 +29,7 @@ public sealed class LibGit2SharpUtil : ILibGit2SharpUtil
     private readonly IDirectoryUtil _directoryUtil;
     private readonly IProcessUtil _processUtil;
 
-    private readonly Lazy<Shield> _tooManyRequestsRetryShield;
+    private readonly Lazy<RetryPolicy> _tooManyRequestsRetryPolicy;
 
     public LibGit2SharpUtil(IConfiguration config, ILogger<LibGit2SharpUtil> logger, IDirectoryUtil directoryUtil, IProcessUtil processUtil)
     {
@@ -38,27 +38,17 @@ public sealed class LibGit2SharpUtil : ILibGit2SharpUtil
         _directoryUtil = directoryUtil;
         _processUtil = processUtil;
 
-        _tooManyRequestsRetryShield = new Lazy<Shield>(() => Shield.When<HttpRequestException>(ex =>
-                                                                  {
-                                                                      if (ex.StatusCode == HttpStatusCode.TooManyRequests)
-                                                                      {
-                                                                          _logger.LogWarning("429 detected: slowing our requests...");
-                                                                          return true;
-                                                                      }
-
-                                                                      return false;
-                                                                  })
-                                                              .Retry(options =>
-                                                              {
-                                                                  options.MaxRetries = 5;
-                                                                  options.Backoff = Backoff.Exponential(TimeSpan.FromSeconds(2), jitter: Jitter.None);
-                                                                  options.OnRetry = retry =>
-                                                                  {
-                                                                      _logger.LogWarning("Retry {retryCount} after {delay} seconds due to: {message}",
-                                                                          retry.AttemptNumber + 1, retry.Delay.TotalSeconds, retry.Exception?.Message);
-                                                                      return default;
-                                                                  };
-                                                              }));
+        _tooManyRequestsRetryPolicy = new Lazy<RetryPolicy>(() => new RetryPolicy(5, Backoff.Exponential(TimeSpan.FromSeconds(2)))
+        {
+            ShouldRetry = static ex => ex is HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests },
+            OnRetry = retry =>
+            {
+                _logger.LogWarning("429 detected: slowing our requests...");
+                _logger.LogWarning("Retry {retryCount} after {delay} seconds due to: {message}",
+                    retry.AttemptNumber + 1, retry.Delay.TotalSeconds, retry.Exception?.Message);
+                return default;
+            }
+        });
     }
 
     // TODO: Probably should break these 'bulk' operations into a separate class
@@ -299,12 +289,11 @@ public sealed class LibGit2SharpUtil : ILibGit2SharpUtil
             // Capture the repo in a local variable to avoid disposal issues
             Repository repoToPush = repo;
 
-            await _tooManyRequestsRetryShield.Value.ExecuteAsync(_ =>
+            await _tooManyRequestsRetryPolicy.Value.RunAsync(_ =>
             {
                 repoToPush.Network.Push(localMainBranch, options);
                 return default;
-            }, cancellationToken)
-                                             .NoSync();
+            }, cancellationToken).NoSync();
         }
         catch (Exception e)
         {
