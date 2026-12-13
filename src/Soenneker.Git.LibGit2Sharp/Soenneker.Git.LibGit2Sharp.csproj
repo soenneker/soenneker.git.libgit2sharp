@@ -53,6 +53,6 @@
         <PackageReference Include="Soenneker.Utils.Process" Version="11.0.1654" />
     </ItemGroup>
     <ItemGroup>
-        <PackageReference Include="Soenneker.Extensions.ValueTask" Version="11.0.140" />
+        <PackageReference Include="Soenneker.Extensions.ValueTask" Version="11.0.141" />
     </ItemGroup>
 </Project>
