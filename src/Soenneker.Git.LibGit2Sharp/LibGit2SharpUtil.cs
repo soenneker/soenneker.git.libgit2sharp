@@ -15,7 +15,7 @@ using Soenneker.Extensions.Configuration;
 using Soenneker.Extensions.Task;
 using Soenneker.Extensions.ValueTask;
 using Soenneker.Git.LibGit2Sharp.Abstract;
-using Soenneker.Utils.Directory;
+using Soenneker.Utils.ExecutionContexts;
 using Soenneker.Utils.Directory.Abstract;
 using Soenneker.Utils.Process.Abstract;
 
@@ -362,30 +362,30 @@ public sealed class LibGit2SharpUtil : ILibGit2SharpUtil
         if (_logger.IsEnabled(LogLevel.Debug))
             _logger.LogDebug("Getting all git repositories recursively in directory ({directory})...", directory);
 
-        var finalDirectories = new List<string>();
-
-        List<string> orderedDirectories = await DirectoryUtil.GetDirectoriesOrderedByLevels(directory, cancellationToken).NoSync();
-
-        string gitDirectoryMarker = Path.DirectorySeparatorChar + ".git";
-        orderedDirectories.RemoveAll(c => c.Contains(gitDirectoryMarker));
-        var index = 0;
-
-        while (index < orderedDirectories.Count)
+        return await ExecutionContextUtil.RunInlineOrOffload(static state =>
         {
-            string item = orderedDirectories[index];
+            var (root, token) = ((string, CancellationToken))state;
+            var found = new List<string>();
+            var pending = new Queue<string>();
+            pending.Enqueue(root);
+            string marker = Path.DirectorySeparatorChar + ".git";
 
-            if (IsRepository(item))
+            // Visit in level order. Once a repository is found we never need its descendants.
+            while (pending.TryDequeue(out string? parent))
             {
-                finalDirectories.Add(item);
-
-                string childPrefix = item + Path.DirectorySeparatorChar;
-                orderedDirectories.RemoveAll(dir => dir.StartsWith(childPrefix));
+                token.ThrowIfCancellationRequested();
+                foreach (string child in Directory.EnumerateDirectories(parent))
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (child.Contains(marker, StringComparison.Ordinal)) continue;
+                    if (Repository.IsValid(child))
+                        found.Add(child);
+                    else
+                        pending.Enqueue(child);
+                }
             }
-
-            index++;
-        }
-
-        return finalDirectories;
+            return found;
+        }, (directory, cancellationToken), cancellationToken).NoSync();
     }
 
     public async ValueTask<List<string>> GetAllDirtyRepositories(string directory, CancellationToken cancellationToken = default)
@@ -412,22 +412,14 @@ public sealed class LibGit2SharpUtil : ILibGit2SharpUtil
 
     private static bool IsFileInIndex(Repository repo, string relativeFilePath)
     {
-        foreach (IndexEntry? entry in repo.Index)
-        {
-            if (entry.Path == relativeFilePath)
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return repo.Index[relativeFilePath]?.Path == relativeFilePath;
     }
 
     private bool HasChangesToPush(Repository repo)
     {
         Branch localMainBranch = repo.Branches["refs/heads/main"];
 
-        Commit? localHeadCommit = localMainBranch.Commits.FirstOrDefault();
+        Commit? localHeadCommit = localMainBranch.Tip;
 
         if (localHeadCommit == null)
         {
@@ -437,7 +429,7 @@ public sealed class LibGit2SharpUtil : ILibGit2SharpUtil
 
         Branch remoteMainBranch = repo.Branches["refs/remotes/origin/main"];
 
-        Commit? remoteHeadCommit = remoteMainBranch.Commits.FirstOrDefault();
+        Commit? remoteHeadCommit = remoteMainBranch.Tip;
 
         if (remoteHeadCommit == null)
         {
