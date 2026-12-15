@@ -49,8 +49,8 @@
         <PackageReference Include="LibGit2Sharp" Version="0.32.0" />
         <PackageReference Include="Soenneker.Utils.Retry" Version="11.0.1" />
         <PackageReference Include="Soenneker.Extensions.Configuration" Version="11.0.924" />
-        <PackageReference Include="Soenneker.Utils.Directory" Version="11.0.1017" />
-        <PackageReference Include="Soenneker.Utils.Process" Version="11.0.1666" />
+        <PackageReference Include="Soenneker.Utils.Directory" Version="11.0.1019" />
+        <PackageReference Include="Soenneker.Utils.Process" Version="11.0.1668" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Soenneker.Extensions.ValueTask" Version="11.0.142" />
