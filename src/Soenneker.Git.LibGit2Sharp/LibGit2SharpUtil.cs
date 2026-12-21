@@ -24,6 +24,18 @@ namespace Soenneker.Git.LibGit2Sharp;
 /// <inheritdoc cref="ILibGit2SharpUtil" />
 public sealed class LibGit2SharpUtil : ILibGit2SharpUtil
 {
+    private static readonly Action<ILogger, string, Exception?> _logNoPush =
+        LoggerMessage.Define<string>(LogLevel.Information, default, "No changes detected for path ({path}), skipping push", new LogDefineOptions { SkipEnabledCheck = true });
+    private static readonly Action<ILogger, string, string, Exception?> _logPull =
+        LoggerMessage.Define<string, string>(LogLevel.Information, default, "Pulling from ({url}) in directory ({directory})...");
+    private static readonly Action<ILogger, string, string, Exception?> _logFetching =
+        LoggerMessage.Define<string, string>(LogLevel.Information, default, "Fetching from {url} in ({directory}) ...", new LogDefineOptions { SkipEnabledCheck = true });
+    private static readonly Action<ILogger, string, Exception?> _logNoCommit =
+        LoggerMessage.Define<string>(LogLevel.Information, default, "No changes detected to commit for directory ({directory}), skipping");
+    private static readonly Action<ILogger, string, string, Exception?> _logPushing =
+        LoggerMessage.Define<string, string>(LogLevel.Information, default, "Pushing changes to repo ({url}) in directory ({directory}) ...", new LogDefineOptions { SkipEnabledCheck = true });
+
+    private static readonly string _gitMarker = Path.DirectorySeparatorChar + ".git";
     private readonly IConfiguration _config;
     private readonly ILogger<LibGit2SharpUtil> _logger;
     private readonly IDirectoryUtil _directoryUtil;
@@ -200,7 +212,7 @@ public sealed class LibGit2SharpUtil : ILibGit2SharpUtil
 
             url = remote.Url;
 
-            _logger.LogInformation("Pulling from ({url}) in directory ({directory})...", url, directory);
+            _logPull(_logger, url, directory, null);
 
             MergeResult? mergeResult = Commands.Pull(repo, new Signature(name, email, DateTimeOffset.UtcNow), new PullOptions
             {
@@ -240,7 +252,7 @@ public sealed class LibGit2SharpUtil : ILibGit2SharpUtil
         {
             if (!IsRepositoryDirty(directory))
             {
-                _logger.LogInformation("No changes detected to commit for directory ({directory}), skipping", directory);
+                _logNoCommit(_logger, directory, null);
                 return;
             }
 
@@ -268,7 +280,8 @@ public sealed class LibGit2SharpUtil : ILibGit2SharpUtil
             using var repo = new Repository(directory);
             Remote? remote = repo.Network.Remotes["origin"];
 
-            _logger.LogInformation("Pushing changes to repo ({url}) in directory ({directory}) ...", remote.Url, directory);
+            if (_logger.IsEnabled(LogLevel.Information))
+                _logPushing(_logger, remote.Url, directory, null);
 
             if (!HasChangesToPush(repo))
             {
@@ -342,7 +355,8 @@ public sealed class LibGit2SharpUtil : ILibGit2SharpUtil
 
             Remote? remote = repo.Network.Remotes["origin"];
 
-            _logger.LogInformation("Fetching from {url} in ({directory}) ...", remote.Url, directory);
+            if (_logger.IsEnabled(LogLevel.Information))
+                _logFetching(_logger, remote.Url, directory, null);
 
             IEnumerable<string> refSpecs = remote.FetchRefSpecs.Select(x => x.Specification);
 
@@ -368,7 +382,6 @@ public sealed class LibGit2SharpUtil : ILibGit2SharpUtil
             var found = new List<string>();
             var pending = new Queue<string>();
             pending.Enqueue(root);
-            string marker = Path.DirectorySeparatorChar + ".git";
 
             // Visit in level order. Once a repository is found we never need its descendants.
             while (pending.TryDequeue(out string? parent))
@@ -377,7 +390,7 @@ public sealed class LibGit2SharpUtil : ILibGit2SharpUtil
                 foreach (string child in Directory.EnumerateDirectories(parent))
                 {
                     token.ThrowIfCancellationRequested();
-                    if (child.Contains(marker, StringComparison.Ordinal)) continue;
+                    if (child.Contains(_gitMarker, StringComparison.Ordinal)) continue;
                     if (Repository.IsValid(child))
                         found.Add(child);
                     else
@@ -395,19 +408,16 @@ public sealed class LibGit2SharpUtil : ILibGit2SharpUtil
 
         List<string> allRepos = await GetAllGitRepositoriesRecursively(directory, cancellationToken).NoSync();
 
-        var result = new List<string>();
-
-        for (var i = 0; i < allRepos.Count; i++)
+        int count = 0;
+        for (int i = 0; i < allRepos.Count; i++)
         {
             string repo = allRepos[i];
-
             if (IsRepositoryDirty(repo))
-            {
-                result.Add(repo);
-            }
+                allRepos[count++] = repo;
         }
 
-        return result;
+        allRepos.RemoveRange(count, allRepos.Count - count);
+        return allRepos;
     }
 
     private static bool IsFileInIndex(Repository repo, string relativeFilePath)
@@ -423,7 +433,8 @@ public sealed class LibGit2SharpUtil : ILibGit2SharpUtil
 
         if (localHeadCommit == null)
         {
-            _logger.LogInformation("No changes detected for path ({path}), skipping push", repo.Info.Path);
+            if (_logger.IsEnabled(LogLevel.Information))
+                _logNoPush(_logger, repo.Info.Path, null);
             return false;
         }
 
@@ -433,13 +444,15 @@ public sealed class LibGit2SharpUtil : ILibGit2SharpUtil
 
         if (remoteHeadCommit == null)
         {
-            _logger.LogInformation("No changes detected for path ({path}), skipping push", repo.Info.Path);
+            if (_logger.IsEnabled(LogLevel.Information))
+                _logNoPush(_logger, repo.Info.Path, null);
             return false;
         }
 
         if (localHeadCommit.Id == remoteHeadCommit.Id)
         {
-            _logger.LogInformation("No changes detected for path ({path}), skipping push", repo.Info.Path);
+            if (_logger.IsEnabled(LogLevel.Information))
+                _logNoPush(_logger, repo.Info.Path, null);
             return false;
         }
 
