@@ -50,7 +50,7 @@
         <PackageReference Include="Soenneker.Utils.Retry" Version="11.0.6" />
         <PackageReference Include="Soenneker.Extensions.Configuration" Version="11.0.927" />
         <PackageReference Include="Soenneker.Utils.Directory" Version="11.0.1023" />
-        <PackageReference Include="Soenneker.Utils.Process" Version="11.0.1676" />
+        <PackageReference Include="Soenneker.Utils.Process" Version="11.0.1678" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Soenneker.Extensions.ValueTask" Version="11.0.143" />
