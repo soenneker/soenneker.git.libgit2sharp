@@ -24,6 +24,20 @@ namespace Soenneker.Git.LibGit2Sharp;
 /// <inheritdoc cref="ILibGit2SharpUtil" />
 public sealed class LibGit2SharpUtil : ILibGit2SharpUtil
 {
+    private static readonly Action<ILogger, string, string, Exception?> _logSwitch =
+        LoggerMessage.Define<string, string>(LogLevel.Information, default, "Switching to remote branch from {url} in directory {directory}...");
+    private static readonly Action<ILogger, string, string, Exception?> _logClone =
+        LoggerMessage.Define<string, string>(LogLevel.Information, default, "Cloning uri ({uri}) into directory ({dir}) ...");
+    private static readonly Action<ILogger, string, string, Exception?> _logCloned =
+        LoggerMessage.Define<string, string>(LogLevel.Debug, default, "Finished cloning uri ({uri}) into directory ({dir})", new LogDefineOptions { SkipEnabledCheck = true });
+    private static readonly Action<ILogger, string, Exception?> _logCommit =
+        LoggerMessage.Define<string>(LogLevel.Information, default, "Committing changes in directory ({directory}) ...");
+    private static readonly Action<ILogger, string, Exception?> _logAdding =
+        LoggerMessage.Define<string>(LogLevel.Debug, default, "Adding file ({file}) to index if it doesn't exist ...", new LogDefineOptions { SkipEnabledCheck = true });
+    private static readonly Action<ILogger, string, Exception?> _logScan =
+        LoggerMessage.Define<string>(LogLevel.Debug, default, "Getting all git repositories recursively in directory ({directory})...", new LogDefineOptions { SkipEnabledCheck = true });
+    private static readonly Action<ILogger, string, Exception?> _logDirtyScan =
+        LoggerMessage.Define<string>(LogLevel.Debug, default, "Getting all 'dirty' repositories in directory ({directory})...", new LogDefineOptions { SkipEnabledCheck = true });
     private static readonly Action<ILogger, string, Exception?> _logNoPush =
         LoggerMessage.Define<string>(LogLevel.Information, default, "No changes detected for path ({path}), skipping push", new LogDefineOptions { SkipEnabledCheck = true });
     private static readonly Action<ILogger, string, string, Exception?> _logPull =
@@ -127,7 +141,7 @@ public sealed class LibGit2SharpUtil : ILibGit2SharpUtil
             using var repo = new Repository(directory);
             Remote? remote = repo.Network.Remotes["origin"];
 
-            _logger.LogInformation("Switching to remote branch from {url} in directory {directory}...", remote.Url, directory);
+            _logSwitch(_logger, remote.Url, directory, null);
 
             const string trackedBranchName = "main";
             Branch mainBranch = repo.Branches[trackedBranchName];
@@ -154,7 +168,7 @@ public sealed class LibGit2SharpUtil : ILibGit2SharpUtil
 
     public void Clone(string uri, string directory)
     {
-        _logger.LogInformation("Cloning uri ({uri}) into directory ({dir}) ...", uri, directory);
+        _logClone(_logger, uri, directory, null);
 
         var token = _config.GetStringStrict("Git:Token");
 
@@ -180,7 +194,7 @@ public sealed class LibGit2SharpUtil : ILibGit2SharpUtil
         }
 
         if (_logger.IsEnabled(LogLevel.Debug))
-            _logger.LogDebug("Finished cloning uri ({uri}) into directory ({dir})", uri, directory);
+            _logCloned(_logger, uri, directory, null);
     }
 
     public async ValueTask<string> CloneToTempDirectory(string uri, CancellationToken cancellationToken = default)
@@ -258,7 +272,7 @@ public sealed class LibGit2SharpUtil : ILibGit2SharpUtil
 
             using var repo = new Repository(directory);
 
-            _logger.LogInformation("Committing changes in directory ({directory}) ...", directory);
+            _logCommit(_logger, directory, null);
 
             var signature = new Signature(name, email, DateTimeOffset.UtcNow);
 
@@ -318,7 +332,7 @@ public sealed class LibGit2SharpUtil : ILibGit2SharpUtil
     public void AddIfNotExists(string directory, string relativeFilePath)
     {
         if (_logger.IsEnabled(LogLevel.Debug))
-            _logger.LogDebug("Adding file ({file}) to index if it doesn't exist ...", relativeFilePath);
+            _logAdding(_logger, relativeFilePath, null);
 
         try
         {
@@ -374,7 +388,7 @@ public sealed class LibGit2SharpUtil : ILibGit2SharpUtil
     public async ValueTask<List<string>> GetAllGitRepositoriesRecursively(string directory, CancellationToken cancellationToken = default)
     {
         if (_logger.IsEnabled(LogLevel.Debug))
-            _logger.LogDebug("Getting all git repositories recursively in directory ({directory})...", directory);
+            _logScan(_logger, directory, null);
 
         return await ExecutionContextUtil.RunInlineOrOffload(static state =>
         {
@@ -404,7 +418,7 @@ public sealed class LibGit2SharpUtil : ILibGit2SharpUtil
     public async ValueTask<List<string>> GetAllDirtyRepositories(string directory, CancellationToken cancellationToken = default)
     {
         if (_logger.IsEnabled(LogLevel.Debug))
-            _logger.LogDebug("Getting all 'dirty' repositories in directory ({directory})...", directory);
+            _logDirtyScan(_logger, directory, null);
 
         List<string> allRepos = await GetAllGitRepositoriesRecursively(directory, cancellationToken).NoSync();
 
